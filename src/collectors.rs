@@ -209,10 +209,14 @@ public static class CDRemote {
     [DllImport("nvml.dll", CallingConvention=CallingConvention.Cdecl)] static extern uint nvmlDeviceGetMemoryInfo(IntPtr dev, out NMem m);
     [DllImport("nvml.dll", CallingConvention=CallingConvention.Cdecl)] static extern uint nvmlDeviceGetTemperature(IntPtr dev, uint sensor, out uint t);
     [DllImport("nvml.dll", CallingConvention=CallingConvention.Cdecl)] static extern uint nvmlDeviceGetPowerUsage(IntPtr dev, out uint mw);
+    [DllImport("nvml.dll", CallingConvention=CallingConvention.Cdecl)] static extern uint nvmlDeviceGetEnforcedPowerLimit(IntPtr dev, out uint mw);
+    [DllImport("nvml.dll", CallingConvention=CallingConvention.Cdecl)] static extern uint nvmlDeviceGetPowerManagementLimit(IntPtr dev, out uint mw);
 
     static ulong pi, pk, pu; static bool hasPrev;
     static List<IntPtr> gpuDevs = new List<IntPtr>();
     static List<string> gpuNames = new List<string>();
+    static List<double> gpuMaxSaneW = new List<double>();
+    static List<double?> gpuLastGoodW = new List<double?>();
     static bool nvmlTried;
 
     static ulong U(FT f) { return ((ulong)f.hi << 32) | f.lo; }
@@ -254,10 +258,17 @@ public static class CDRemote {
                             string nm = (nvmlDeviceGetName(dev, sb, 96) == 0) ? sb.ToString().Trim() : ("NVIDIA GPU " + idx);
                             gpuDevs.Add(dev);
                             gpuNames.Add(nm);
+                            double maxW = 1600.0;
+                            uint limMw = 0;
+                            if ((nvmlDeviceGetEnforcedPowerLimit(dev, out limMw) == 0 || nvmlDeviceGetPowerManagementLimit(dev, out limMw) == 0) && limMw >= 10000 && limMw <= 1500000) {
+                                maxW = Math.Min(2000.0, Math.Max((limMw / 1000.0) * 1.6, 200.0));
+                            }
+                            gpuMaxSaneW.Add(maxW);
+                            gpuLastGoodW.Add(null);
                         }
                     }
                 }
-            } catch { gpuDevs.Clear(); gpuNames.Clear(); }
+            } catch { gpuDevs.Clear(); gpuNames.Clear(); gpuMaxSaneW.Clear(); gpuLastGoodW.Clear(); }
         }
         if (gpuDevs.Count == 0) return null;
         var list = new List<object[]>();
@@ -272,7 +283,14 @@ public static class CDRemote {
                     tMib = (int)(m.tot / 1048576UL);
                 }
                 object temp = (nvmlDeviceGetTemperature(dev, 0, out t) == 0 && t < 140) ? (object)(int)t : null;
-                object watts = (nvmlDeviceGetPowerUsage(dev, out mw) == 0) ? (object)Math.Round(mw / 1000.0, 1) : null;
+                object watts = gpuLastGoodW[i].HasValue ? (object)gpuLastGoodW[i].Value : null;
+                if (nvmlDeviceGetPowerUsage(dev, out mw) == 0) {
+                    double w = Math.Round(mw / 1000.0, 1);
+                    if (w >= 0.0 && w <= gpuMaxSaneW[i]) {
+                        gpuLastGoodW[i] = w;
+                        watts = (object)w;
+                    }
+                }
                 list.Add(new object[] { i, gpuNames[i], util, uMib, tMib, temp, watts });
             } catch {}
         }
@@ -348,7 +366,7 @@ while ($true) {
           vram_used_mib = if ($p[3] -match '\d') { [int][double]($p[3] -replace '[^\d\.]','') } else { 0 }
           vram_total_mib = if ($p[4] -match '\d') { [int][double]($p[4] -replace '[^\d\.]','') } else { 0 }
           temp_c = if ($p[5] -match '\d') { [int][double]($p[5] -replace '[^\d\.]','') } else { $null }
-          power_w = if ($p.Count -ge 7 -and ($p[6] -match '\d')) { [math]::Round([double]($p[6] -replace '[^\d\.]',''), 1) } else { $null }
+          power_w = if ($p.Count -ge 7 -and ($p[6] -match '\d')) { $pw = [math]::Round([double]($p[6] -replace '[^\d\.]',''), 1); if ($pw -ge 0 -and $pw -le 2000) { $pw } else { $null } } else { $null }
           backend = 'NVIDIA-SMI'
         }
       }
@@ -856,7 +874,11 @@ pub fn parse_remote_json(
             vram_total_gb,
             vram_pct: vram_pct.clamp(0.0, 100.0),
             temp_c: g.get("temp_c").and_then(|v| v.as_i64()).map(|v| v as i32),
-            power_w: g.get("power_w").and_then(|v| v.as_f64()).map(|v| v as f32),
+            power_w: g
+                .get("power_w")
+                .and_then(|v| v.as_f64())
+                .filter(|v| v.is_finite() && (0.0..=2000.0).contains(v))
+                .map(|v| v as f32),
             state: if util >= 30.0 { "BUSY".into() } else { "FREE".into() },
             claimed_by_pid: 0,
             compute_apps: Vec::new(),

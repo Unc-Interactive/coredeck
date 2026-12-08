@@ -579,6 +579,13 @@ mod tests {
         assert_eq!(snap.gpus.len(), 1);
         assert_eq!(snap.gpus[0].vram_total_gb, 128.0);
         assert_eq!(snap.gpus[0].memory_label, "UNIFIED");
+        assert_eq!(snap.gpus[0].power_w, Some(92.0));
+
+        // Guard against Blackwell/mobile NVML PMU multi-kilowatt spike glitches (e.g. 11326 W / 58422 W)
+        let glitch_sample = r#"{"os_label":"WINDOWS · SSH","cpu_model":"Ryzen AI 7","logical_cores":16,"cpu_pct":10.0,"ram":{"used_gb":8.0,"total_gb":16.0,"free_gb":8.0,"pct":50.0},"gpus":[{"index":0,"name":"NVIDIA GeForce RTX 5060 Laptop GPU","util_pct":0.0,"vram_used_mib":252,"vram_total_mib":8151,"temp_c":38,"power_w":58422.5,"backend":"NVML"}]}"#;
+        let gsnap = parse_remote_json(&node_cfg, 0, "UTC", "windows", "", glitch_sample);
+        assert_eq!(gsnap.gpus.len(), 1);
+        assert_eq!(gsnap.gpus[0].power_w, None);
     }
 
     #[test]

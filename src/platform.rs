@@ -86,6 +86,7 @@ pub fn parse_nvidia_smi_with_ram(stdout: &str, system_ram: &RamInfo) -> Vec<GpuC
         let power_w = parts
             .get(6)
             .and_then(|p| p.parse::<f32>().ok())
+            .filter(|v| v.is_finite() && (0.0..=2000.0).contains(v))
             .map(|v| (v * 10.0).round() / 10.0);
 
         let unified = total_mib_opt.is_none() || is_unified_gpu_name(&name);
@@ -961,6 +962,8 @@ mod imp {
         handle: *mut c_void,
         name: String,
         short_name: String,
+        max_sane_w: f32,
+        last_good_w: std::cell::Cell<Option<f32>>,
     }
 
     pub struct GpuBackend {
@@ -1022,6 +1025,9 @@ mod imp {
                     load_sym(module, b"nvmlDeviceGetTemperature\0")?;
                 let get_power: Option<FnNvmlDeviceGetPower> =
                     load_sym(module, b"nvmlDeviceGetPowerUsage\0");
+                let get_power_limit: Option<FnNvmlDeviceGetPower> =
+                    load_sym(module, b"nvmlDeviceGetEnforcedPowerLimit\0")
+                        .or_else(|| load_sym(module, b"nvmlDeviceGetPowerManagementLimit\0"));
                 let get_compute_procs: Option<FnNvmlDeviceGetComputeProcs> =
                     load_sym(module, b"nvmlDeviceGetComputeRunningProcesses_v3\0")
                         .or_else(|| load_sym(module, b"nvmlDeviceGetComputeRunningProcesses_v2\0"));
@@ -1053,11 +1059,20 @@ mod imp {
                         } else {
                             format!("NVIDIA GPU {i}")
                         };
+                    let mut max_sane_w = 1600.0_f32;
+                    if let Some(lim_fn) = get_power_limit {
+                        let mut lim_mw = 0u32;
+                        if lim_fn(handle, &mut lim_mw) == 0 && (10_000..=1_500_000).contains(&lim_mw) {
+                            max_sane_w = ((lim_mw as f32 / 1000.0) * 1.6).clamp(200.0, 2000.0);
+                        }
+                    }
                     devices.push(CachedNvmlDevice {
                         index: i as usize,
                         handle,
                         short_name: shorten_gpu_name(&name),
                         name,
+                        max_sane_w,
+                        last_good_w: std::cell::Cell::new(None),
                     });
                 }
                 if devices.is_empty() {
@@ -1126,10 +1141,13 @@ mod imp {
                     let power_w = self.get_power.and_then(|f| {
                         let mut mw = 0u32;
                         if f(dev.handle, &mut mw) == 0 {
-                            Some(((mw as f32 / 1000.0) * 10.0).round() / 10.0)
-                        } else {
-                            None
+                            let w = ((mw as f32 / 1000.0) * 10.0).round() / 10.0;
+                            if w.is_finite() && (0.0..=dev.max_sane_w).contains(&w) {
+                                dev.last_good_w.set(Some(w));
+                                return Some(w);
+                            }
                         }
+                        dev.last_good_w.get()
                     });
                     let mut compute_apps = Vec::new();
                     if let Some(f) = self.get_compute_procs {

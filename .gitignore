@@ -1,0 +1,8 @@
+/target/
+/runtime/
+config.json
+config.local.json
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

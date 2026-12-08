@@ -1,0 +1,24 @@
+{
+  "timezone": "local",
+  "show_code_deck": false,
+  "local_node": {
+    "name": "",
+    "role_label": "",
+    "disks": [],
+    "heavy_processes": [
+      "ollama",
+      "llama-server",
+      "vllm",
+      "python",
+      "python3",
+      "blender",
+      "cargo",
+      "ffmpeg"
+    ]
+  },
+  "remote_nodes": [],
+  "ai_fleet": {
+    "enabled": false,
+    "detect_codex_sessions": false
+  }
+}

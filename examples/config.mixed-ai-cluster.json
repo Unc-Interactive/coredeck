@@ -1,0 +1,63 @@
+{
+  "timezone": "local",
+  "show_code_deck": true,
+  "intervals": {
+    "local_hw_sec": 1,
+    "local_files_sec": 1,
+    "remote_sec": 2,
+    "github_sec": 30
+  },
+  "local_node": {
+    "name": "",
+    "role_label": "",
+    "disks": [],
+    "service_port": 0,
+    "service_label": "API"
+  },
+  "remote_nodes": [
+    {
+      "id": "mac-studio",
+      "enabled": true,
+      "name": "M5-STUDIO",
+      "role_label": "APPLE M5 · UNIFIED MEMORY",
+      "ssh_host": "mac-studio",
+      "os_kind": "macos",
+      "accent": "violet",
+      "service_port": 11434,
+      "service_label": "OLLAMA",
+      "logs_dir": "",
+      "heavy_processes": ["ollama", "mlx_lm", "python3", "cargo", "blender"]
+    },
+    {
+      "id": "ai-box",
+      "enabled": true,
+      "name": "DGX-SPARK-128",
+      "role_label": "NVIDIA GB10 · 128 GB UNIFIED AI",
+      "ssh_host": "user@192.0.2.50",
+      "os_kind": "linux",
+      "accent": "emerald",
+      "service_port": 8000,
+      "service_label": "VLLM",
+      "logs_dir": "/var/log/ai-jobs",
+      "heavy_processes": ["vllm", "python3", "llama-server", "tritonserver"]
+    },
+    {
+      "id": "build-rig",
+      "enabled": true,
+      "name": "WIN-BUILD-NODE",
+      "role_label": "WINDOWS BUILD · SSH STREAM",
+      "ssh_host": "win-build",
+      "os_kind": "windows",
+      "accent": "amber",
+      "service_port": 0,
+      "service_label": "API",
+      "logs_dir": "C:\\build-jobs\\logs",
+      "heavy_processes": ["Unity", "blender", "dotnet", "cargo"]
+    }
+  ],
+  "projects_dirs": [],
+  "ai_fleet": {
+    "enabled": true,
+    "detect_codex_sessions": true
+  }
+}

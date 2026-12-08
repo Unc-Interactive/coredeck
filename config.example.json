@@ -1,0 +1,51 @@
+{
+  "timezone": "local",
+  "stale_pr_hours": 48,
+  "disk_warn_gb": 60,
+  "disk_crit_gb": 30,
+  "show_code_deck": true,
+  "intervals": {
+    "local_hw_sec": 1,
+    "local_files_sec": 1,
+    "remote_sec": 2,
+    "github_sec": 30
+  },
+  "local_node": {
+    "name": "",
+    "role_label": "",
+    "disks": [],
+    "heavy_processes": [
+      "ollama",
+      "llama-server",
+      "vllm",
+      "comfyui",
+      "python",
+      "python3",
+      "blender",
+      "Unity",
+      "UnrealEditor",
+      "cargo",
+      "rustc",
+      "dotnet",
+      "node",
+      "ffmpeg",
+      "claude",
+      "Codex",
+      "cursor"
+    ],
+    "gpu_claim_dir": "",
+    "service_port": 0,
+    "service_label": "API"
+  },
+  "remote_nodes": [],
+  "projects_dirs": [],
+  "worktree_dirs": [],
+  "auto_discover_projects": true,
+  "repos": [],
+  "ai_fleet": {
+    "enabled": true,
+    "detect_codex_sessions": true,
+    "sessions_file": "",
+    "activity_log_md": ""
+  }
+}
